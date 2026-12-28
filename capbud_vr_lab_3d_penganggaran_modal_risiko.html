@@ -1,0 +1,1934 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CapBud VR: Lab 3D Penganggaran Modal &amp; Risiko</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            canvas: '#F8FAFC',
+            ink: '#0F172A',
+            muted: '#64748B',
+            line: '#CBD5E1',
+            tealbrand: '#0F766E',
+            crimsonbrand: '#BE123C',
+            amberbrand: '#B45309',
+            slatebar: '#334155',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #F8FAFC;
+      color: #0F172A;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Custom minimalist range sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 9999px;
+      background: #CBD5E1;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 9999px;
+      background: #0F172A;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.35);
+      cursor: pointer;
+    }
+    input[type="range"].accent-teal::-webkit-slider-thumb {
+      background: #0F766E;
+    }
+    input[type="range"].accent-amber::-webkit-slider-thumb {
+      background: #B45309;
+    }
+    input[type="range"].accent-crimson::-webkit-slider-thumb {
+      background: #BE123C;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 9999px;
+      background: #0F172A;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.35);
+      cursor: pointer;
+    }
+
+    /* Thin scrollbars for drawer */
+    .slim-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .slim-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .slim-scroll::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    .slim-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+
+    /* Three.js canvas host */
+    #scene-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      cursor: grab;
+    }
+    #scene-container:active {
+      cursor: grabbing;
+    }
+
+    /* Stereo VR divider line */
+    #vr-divider {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      transform: translateX(-50%);
+      background: #0F172A;
+      z-index: 15;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="bg-canvas text-ink antialiased select-none">
+
+  <!-- Full-Viewport 3D WebGL Canvas -->
+  <div id="scene-container" aria-label="Ruang 3D CapBud VR"></div>
+
+  <!-- VR Stereo Divider -->
+  <div id="vr-divider" class="hidden"></div>
+
+  <!-- VR Stereo Banner (shown only in VR mode) -->
+  <div id="vr-banner" class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3 bg-white/95 backdrop-blur border border-ink/20 shadow-sm rounded-full px-4 py-1.5 text-xs">
+    <span class="inline-block w-2 h-2 rounded-full bg-tealbrand animate-pulse"></span>
+    <span class="font-medium">Mode VR Stereo (Cardboard) aktif — seret layar untuk menoleh</span>
+    <button id="btn-exit-vr" class="px-2.5 py-0.5 rounded-full bg-ink text-white font-medium hover:bg-slate-800 transition">Kembali ke 3D Normal</button>
+  </div>
+
+  <!-- TOP SLIM BAR -->
+  <header class="fixed top-0 left-0 right-0 z-30 h-12 bg-white/95 backdrop-blur border-b border-line px-3 flex items-center justify-between gap-2">
+    <!-- Brand -->
+    <div class="flex items-center gap-2 shrink-0">
+      <button id="btn-toggle-drawer" title="Buka/Tutup Panel Kontrol" class="p-1.5 rounded-lg border border-line hover:bg-slate-100 transition text-ink" aria-label="Toggle Panel">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/>
+        </svg>
+      </button>
+      <div class="leading-tight">
+        <div class="text-xs sm:text-sm font-bold tracking-tight text-ink">CapBud VR</div>
+        <div class="text-[10px] text-muted hidden sm:block">Lab 3D Penganggaran Modal &middot; STIMI-YAPMI Makassar</div>
+      </div>
+    </div>
+
+    <!-- 4-Phase Stepper (15-20 min) -->
+    <nav class="hidden lg:flex items-center gap-1 bg-slate-100/80 border border-line/70 rounded-full p-0.5 text-[11px]" aria-label="Tahapan Belajar">
+      <button data-phase="1" class="phase-btn px-2.5 py-1 rounded-full font-medium transition bg-ink text-white">1. Orientasi <span class="opacity-70">(0-3m)</span></button>
+      <button data-phase="2" class="phase-btn px-2.5 py-1 rounded-full font-medium transition text-slate-600 hover:text-ink">2. Manipulasi 3D <span class="opacity-70">(3-9m)</span></button>
+      <button data-phase="3" class="phase-btn px-2.5 py-1 rounded-full font-medium transition text-slate-600 hover:text-ink">3. Uji Risiko <span class="opacity-70">(9-15m)</span></button>
+      <button data-phase="4" class="phase-btn px-2.5 py-1 rounded-full font-medium transition text-slate-600 hover:text-ink">4. Diagnostik <span class="opacity-70">(15-20m)</span></button>
+    </nav>
+
+    <!-- Right Controls: Timer, Camera Modes, VR, API Key -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <!-- Timer -->
+      <div class="hidden sm:flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 border border-line text-[11px] font-mono tabular-nums" title="Waktu sesi belajar mandiri (target 15-20 menit)">
+        <span class="w-1.5 h-1.5 rounded-full bg-tealbrand"></span>
+        <span id="session-timer">00:00</span>
+      </div>
+
+      <!-- Camera Preset Buttons -->
+      <div class="hidden md:flex items-center rounded-lg border border-line overflow-hidden text-[11px] font-medium bg-white">
+        <button data-cam="orbit" class="cam-btn px-2 py-1 bg-slate-900 text-white transition" title="Sudut pandang menyeluruh">Orbit</button>
+        <button data-cam="top" class="cam-btn px-2 py-1 text-slate-700 hover:bg-slate-100 border-l border-line transition" title="Tampak Atas">Atas</button>
+        <button data-cam="surface" class="cam-btn px-2 py-1 text-slate-700 hover:bg-slate-100 border-l border-line transition" title="Fokus Lanskap NPV">Permukaan</button>
+        <button data-cam="reset" class="cam-btn px-2 py-1 text-slate-700 hover:bg-slate-100 border-l border-line transition" title="Reset Kamera">Reset</button>
+      </div>
+
+      <!-- VR Stereo Toggle -->
+      <button id="btn-vr-toggle" class="px-2.5 py-1 rounded-lg border border-line bg-white hover:bg-slate-100 text-[11px] font-semibold text-ink transition flex items-center gap-1" title="Aktifkan Mode VR Stereo Side-by-Side">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 10a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2h-4l-1.5-2h-3L9 16H5a2 2 0 01-2-2v-4z"/>
+          <circle cx="8" cy="12" r="1.2" fill="currentColor"/>
+          <circle cx="16" cy="12" r="1.2" fill="currentColor"/>
+        </svg>
+        <span class="hidden sm:inline">VR Stereo</span>
+      </button>
+
+      <!-- GenAI Status / Settings -->
+      <button id="btn-open-settings" class="px-2 py-1 rounded-lg border border-line bg-white hover:bg-slate-100 text-[11px] font-medium flex items-center gap-1.5 transition" title="Pengaturan API Key Gemini (opsional)">
+        <span id="genai-dot" class="w-2 h-2 rounded-full bg-amberbrand"></span>
+        <span id="genai-badge-text" class="hidden sm:inline">Simulasi Lokal</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- SLIM LEFT CONTROL DRAWER -->
+  <aside id="left-drawer" class="fixed top-12 left-0 bottom-0 z-20 w-[330px] max-w-[92vw] bg-white/95 backdrop-blur border-r border-line flex flex-col transition-transform duration-300 ease-out shadow-sm">
+    <!-- Active Case Header & Project Switcher -->
+    <div class="p-3 border-b border-line bg-slate-50/70">
+      <div class="flex items-start justify-between gap-2 mb-2">
+        <div>
+          <div class="text-[10px] uppercase tracking-wider text-muted font-semibold">Kasus Aktif</div>
+          <h1 id="case-title" class="text-xs font-bold text-ink leading-snug">Ekspansi Armada Logistik Sulawesi</h1>
+        </div>
+        <button id="btn-open-compare" class="shrink-0 px-2 py-1 rounded-md border border-line bg-white hover:bg-slate-100 text-[10px] font-semibold text-ink transition">Bandingkan</button>
+      </div>
+      <!-- Project Tabs -->
+      <div class="grid grid-cols-3 gap-1">
+        <button data-proj="0" class="proj-tab py-1.5 rounded-lg text-[11px] font-semibold border transition bg-ink text-white border-ink">Proyek A</button>
+        <button data-proj="1" class="proj-tab py-1.5 rounded-lg text-[11px] font-semibold border transition bg-white text-slate-700 border-line hover:bg-slate-100">Proyek B</button>
+        <button data-proj="2" class="proj-tab py-1.5 rounded-lg text-[11px] font-semibold border transition bg-white text-slate-700 border-line hover:bg-slate-100">Proyek C</button>
+      </div>
+    </div>
+
+    <!-- Drawer Section Tabs -->
+    <div class="grid grid-cols-4 border-b border-line text-[10px] font-semibold uppercase tracking-wide bg-white">
+      <button data-tab="orientasi" class="drawer-tab py-2 border-b-2 border-ink text-ink">Misi</button>
+      <button data-tab="manipulasi" class="drawer-tab py-2 border-b-2 border-transparent text-muted hover:text-ink">Kas &amp; WACC</button>
+      <button data-tab="risiko" class="drawer-tab py-2 border-b-2 border-transparent text-muted hover:text-ink">Uji Risiko</button>
+      <button data-tab="keputusan" class="drawer-tab py-2 border-b-2 border-transparent text-muted hover:text-ink">GenAI</button>
+    </div>
+
+    <!-- Drawer Scrollable Body -->
+    <div class="flex-1 overflow-y-auto slim-scroll p-3 space-y-3 text-xs">
+
+      <!-- TAB 1: ORIENTASI & MISI -->
+      <section id="tab-orientasi" class="space-y-3">
+        <div class="p-2.5 rounded-xl border border-line bg-slate-50/70 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-ink">Ringkasan Kasus</span>
+            <span id="case-budget-pill" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white border border-line">Pagu Rp 1.000 jt</span>
+          </div>
+          <p id="case-description" class="text-[11px] text-slate-600 leading-relaxed">
+            Manajemen harus menilai tiga usulan proyek investasi yang saling bersaing dengan keterbatasan anggaran. Perhatikan konflik klasik antara IRR tinggi (Proyek A) dan NPV besar (Proyek B), serta risiko penurunan nilai pada Proyek C jika suku bunga naik.
+          </p>
+        </div>
+
+        <button id="btn-generate-case" class="w-full py-2 px-3 rounded-xl bg-ink hover:bg-slate-800 text-white font-semibold text-xs flex items-center justify-center gap-2 transition shadow-sm">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+          </svg>
+          <span>Generate Kasus Bisnis Baru (GenAI)</span>
+        </button>
+
+        <!-- Learning Checklist (15-20 min) -->
+        <div class="p-2.5 rounded-xl border border-line bg-white space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-ink">Checklist Sesi (15–20 Menit)</span>
+            <span id="checklist-count" class="font-mono text-[10px] text-tealbrand font-semibold">0/5</span>
+          </div>
+          <ul class="space-y-1.5 text-[11px] text-slate-700">
+            <li class="flex items-center gap-2"><input id="chk-wacc" type="checkbox" disabled class="rounded accent-teal-700" /><span>Ubah nilai WACC &amp; amati penyusutan PV</span></li>
+            <li class="flex items-center gap-2"><input id="chk-bar" type="checkbox" disabled class="rounded accent-teal-700" /><span>Klik batang tahun ke-1 s/d ke-5 di ruang 3D</span></li>
+            <li class="flex items-center gap-2"><input id="chk-podium" type="checkbox" disabled class="rounded accent-teal-700" /><span>Bandingkan &amp; pilih podium Proyek A/B/C</span></li>
+            <li class="flex items-center gap-2"><input id="chk-stress" type="checkbox" disabled class="rounded accent-teal-700" /><span>Jalankan minimal 1 skenario uji stres negatif</span></li>
+            <li class="flex items-center gap-2"><input id="chk-eval" type="checkbox" disabled class="rounded accent-teal-700" /><span>Submit keputusan untuk evaluasi GenAI</span></li>
+          </ul>
+        </div>
+
+        <!-- 3D Controls Hint -->
+        <div class="p-2.5 rounded-xl border border-line bg-slate-50/70 space-y-1 text-[11px] text-slate-600">
+          <div class="font-semibold text-ink mb-1">Panduan Kontrol 3D</div>
+          <div>&bull; <strong>Seret kiri:</strong> Putar sudut pandang (Orbit)</div>
+          <div>&bull; <strong>Scroll / cubit:</strong> Zoom mendekat &amp; menjauh</div>
+          <div>&bull; <strong>Klik objek:</strong> Batang tahun &amp; podium proyek</div>
+          <div>&bull; <strong>Keyboard:</strong> W/A/S/D atau Panah untuk bergeser</div>
+        </div>
+      </section>
+
+      <!-- TAB 2: MANIPULASI ARUS KAS & WACC -->
+      <section id="tab-manipulasi" class="hidden space-y-3">
+        <!-- Selected Year Diagnostic Box -->
+        <div id="selected-year-box" class="p-2.5 rounded-xl border border-tealbrand/30 bg-teal-50/60 text-[11px] text-slate-700 space-y-1">
+          <div class="font-semibold text-tealbrand flex items-center justify-between">
+            <span id="selected-year-title">Klik batang Tahun 1–5 di ruang 3D</span>
+            <span class="font-mono text-[10px]">DF = 1/(1+r)^t</span>
+          </div>
+          <p id="selected-year-tip">Menekan WACC lebih tinggi akan menyusutkan batang hijau dalam (PV) jauh lebih cepat pada tahun-tahun yang lebih jauh akibat efek pemajemukan.</p>
+        </div>
+
+        <!-- WACC Slider -->
+        <div class="p-2.5 rounded-xl border border-line bg-white space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label for="slider-wacc" class="font-semibold text-ink">WACC Dasar (r)</label>
+            <span id="val-wacc" class="font-mono font-semibold text-tealbrand tabular-nums">12,00%</span>
+          </div>
+          <input id="slider-wacc" type="range" min="4" max="24" step="0.5" value="12" class="accent-teal" />
+          <div class="flex justify-between text-[10px] text-muted font-mono"><span>4%</span><span>14%</span><span>24%</span></div>
+        </div>
+
+        <!-- Initial Outlay I_0 -->
+        <div class="p-2.5 rounded-xl border border-line bg-white space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label for="slider-i0" class="font-semibold text-ink">Investasi Awal (I₀)</label>
+            <span id="val-i0" class="font-mono font-semibold text-crimsonbrand tabular-nums">Rp 500 jt</span>
+          </div>
+          <input id="slider-i0" type="range" min="100" max="1500" step="10" value="500" class="accent-crimson" />
+          <div class="text-[10px] text-muted">Menjulang ke bawah bidang nol (t = 0)</div>
+        </div>
+
+        <!-- Cash Flows CF_1 .. CF_5 -->
+        <div class="p-2.5 rounded-xl border border-line bg-white space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-ink">Arus Kas Tahunan (CFₜ)</span>
+            <span id="active-proj-label" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-100 border border-line">Proyek A</span>
+          </div>
+          <div id="cf-sliders-container" class="space-y-2">
+            <!-- Dynamically populated for t=1..5 -->
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: UJI STRES RISIKO -->
+      <section id="tab-risiko" class="hidden space-y-3">
+        <!-- Feasibility Status -->
+        <div id="status-banner" class="p-2.5 rounded-xl border flex items-center justify-between">
+          <div>
+            <div class="text-[10px] uppercase tracking-wider font-semibold opacity-75">Status Kelayakan Saat Ini</div>
+            <div id="status-text" class="text-sm font-bold">LAYAK</div>
+          </div>
+          <div class="text-right font-mono text-[11px] tabular-nums">
+            <div>r efektif: <span id="val-r-eff">12,00%</span></div>
+            <div>Shock: <span id="val-shock-eff">0%</span></div>
+          </div>
+        </div>
+
+        <!-- Quick Scenario Buttons -->
+        <div class="space-y-1.5">
+          <div class="text-[11px] font-semibold text-ink">Preset Skenario Cepat</div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button data-scenario="pesimis" class="scenario-btn py-1.5 px-1 rounded-lg border border-line bg-white hover:bg-rose-50 hover:border-rose-300 text-[10px] font-semibold text-crimsonbrand transition">Pesimis<br/><span class="font-mono">-25% CF</span></button>
+            <button data-scenario="moderat" class="scenario-btn py-1.5 px-1 rounded-lg border border-ink bg-ink text-white text-[10px] font-semibold transition">Moderat<br/><span class="font-mono">0% CF</span></button>
+            <button data-scenario="optimis" class="scenario-btn py-1.5 px-1 rounded-lg border border-line bg-white hover:bg-teal-50 hover:border-teal-300 text-[10px] font-semibold text-tealbrand transition">Optimis<br/><span class="font-mono">+20% CF</span></button>
+          </div>
+        </div>
+
+        <!-- CF Shock Slider -->
+        <div class="p-2.5 rounded-xl border border-line bg-white space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label for="slider-shock" class="font-semibold text-ink">Guncangan Arus Kas</label>
+            <span id="val-shock" class="font-mono font-semibold text-amberbrand tabular-nums">0%</span>
+          </div>
+          <input id="slider-shock" type="range" min="-30" max="30" step="1" value="0" class="accent-amber" />
+          <div class="flex justify-between text-[10px] text-muted font-mono"><span>-30%</span><span>0%</span><span>+30%</span></div>
+        </div>
+
+        <!-- WACC Risk Premium Bump -->
+        <div class="p-2.5 rounded-xl border border-line bg-white space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label for="slider-wacc-bump" class="font-semibold text-ink">Kenaikan Suku Bunga / Risiko</label>
+            <span id="val-wacc-bump" class="font-mono font-semibold text-amberbrand tabular-nums">+0,0%</span>
+          </div>
+          <input id="slider-wacc-bump" type="range" min="0" max="5" step="0.5" value="0" class="accent-amber" />
+          <div class="flex justify-between text-[10px] text-muted font-mono"><span>+0%</span><span>+2,5%</span><span>+5%</span></div>
+        </div>
+
+        <!-- Project Delay Toggle -->
+        <div class="p-2.5 rounded-xl border border-line bg-white flex items-center justify-between gap-2">
+          <div>
+            <div class="font-semibold text-ink">Keterlambatan Proyek (+1 Thn)</div>
+            <div class="text-[10px] text-muted">Menggeser kas masuk ke t = 2..6</div>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input id="toggle-delay" type="checkbox" class="sr-only peer" />
+            <div class="w-9 h-5 bg-slate-200 rounded-full peer peer-checked:bg-amberbrand transition after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+          </label>
+        </div>
+
+        <!-- Surface Explanation -->
+        <div class="p-2.5 rounded-xl border border-line bg-slate-50/70 text-[11px] text-slate-600 leading-relaxed">
+          Bola penanda pada <strong>Zona B (Lanskap NPV 3D)</strong> menunjukkan posisi tepat proyek terhadap tebing impas (<span class="font-mono">NPV = 0</span>). Warna merah menandakan zona penghancuran nilai.
+        </div>
+      </section>
+
+      <!-- TAB 4: KEPUTUSAN ALOKASI & EVALUASI GENAI -->
+      <section id="tab-keputusan" class="hidden space-y-3">
+        <!-- Capital Rationing Allocation -->
+        <div class="p-2.5 rounded-xl border border-line bg-white space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-ink">Alokasi Anggaran (%)</span>
+            <span id="alloc-budget-used" class="font-mono text-[10px] font-semibold text-tealbrand">Total: 100%</span>
+          </div>
+          <div class="text-[10px] text-muted flex justify-between">
+            <span>Pagu: <strong id="alloc-limit-text" class="font-mono">Rp 1.000 jt</strong></span>
+            <span>Terpakai: <strong id="alloc-rp-used" class="font-mono">Rp 0 jt</strong></span>
+          </div>
+
+          <div class="space-y-1.5 text-[11px]">
+            <div>
+              <div class="flex justify-between"><span>Proyek A</span><span id="alloc-a-val" class="font-mono">0%</span></div>
+              <input id="alloc-a" type="range" min="0" max="100" step="10" value="0" />
+            </div>
+            <div>
+              <div class="flex justify-between"><span>Proyek B</span><span id="alloc-b-val" class="font-mono">100%</span></div>
+              <input id="alloc-b" type="range" min="0" max="100" step="10" value="100" />
+            </div>
+            <div>
+              <div class="flex justify-between"><span>Proyek C</span><span id="alloc-c-val" class="font-mono">0%</span></div>
+              <input id="alloc-c" type="range" min="0" max="100" step="10" value="0" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Final Decision -->
+        <div class="space-y-1.5">
+          <label for="select-decision" class="font-semibold text-ink block">Rekomendasi Keputusan Akhir</label>
+          <select id="select-decision" class="w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:border-ink">
+            <option value="Setujui Proyek Utama">Setujui Proyek Utama (Mutually Exclusive)</option>
+            <option value="Kombinasi Portofolio">Kombinasi Portofolio Proyek</option>
+            <option value="Tunda / Tolak Semua">Tunda / Tolak Semua Proyek</option>
+          </select>
+        </div>
+
+        <!-- Rationale -->
+        <div class="space-y-1">
+          <label for="input-rationale" class="font-semibold text-ink block">Justifikasi Singkat (min. 15 karakter)</label>
+          <textarea id="input-rationale" rows="3" placeholder="Contoh: Saya memilih Proyek B karena NPV terbesar meskipun IRR Proyek A lebih tinggi dan tetap layak saat guncangan arus kas..." class="w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-[11px] focus:outline-none focus:border-ink resize-none"></textarea>
+        </div>
+
+        <!-- Evaluate Button -->
+        <button id="btn-evaluate" class="w-full py-2 px-3 rounded-xl bg-tealbrand hover:bg-teal-800 text-white font-semibold text-xs flex items-center justify-center gap-2 transition shadow-sm">
+          <span>Evaluasi Keputusan &amp; Alokasi (GenAI)</span>
+        </button>
+
+        <!-- GenAI Result Card -->
+        <div id="genai-result-card" class="hidden p-2.5 rounded-xl border border-line bg-slate-50 space-y-2">
+          <div class="flex items-center justify-between border-b border-line pb-1.5">
+            <span class="font-semibold text-ink">Hasil Diagnostik GenAI</span>
+            <span id="eval-score" class="font-mono text-sm font-bold text-tealbrand">0/100</span>
+          </div>
+          <div id="eval-rubric" class="grid grid-cols-2 gap-1 text-[10px]"></div>
+          <p id="eval-feedback" class="text-[11px] text-slate-700 leading-relaxed"></p>
+          <div class="p-2 rounded-lg bg-amber-50 border border-amber-200 text-[10px] text-amber-900">
+            <strong>Latihan Remedial:</strong> <span id="eval-remedial"></span>
+          </div>
+        </div>
+
+        <!-- Reflection & Download Report -->
+        <div class="pt-1 border-t border-line space-y-1.5">
+          <label for="input-reflection" class="text-[11px] font-semibold text-ink block">Refleksi Akhir Mahasiswa</label>
+          <input id="input-reflection" type="text" placeholder="Wawasan terpenting dari sesi 3D ini..." class="w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-[11px] focus:outline-none focus:border-ink" />
+          <button id="btn-download-report" class="w-full py-1.5 px-3 rounded-lg border border-ink bg-white hover:bg-slate-100 text-ink font-semibold text-[11px] transition">
+            Unduh Laporan Hasil (.txt)
+          </button>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- BOTTOM FLOATING KPI RIBBON -->
+  <div id="kpi-ribbon" class="fixed bottom-3 right-3 z-20 left-3 md:left-[342px] transition-all duration-300 pointer-events-none flex justify-center md:justify-end">
+    <div class="pointer-events-auto bg-white/95 backdrop-blur border border-line rounded-2xl shadow-sm px-3 py-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 max-w-full">
+      <div class="min-w-[82px]">
+        <div class="text-[10px] uppercase tracking-wider text-muted font-semibold">Proyek Aktif</div>
+        <div id="kpi-name" class="text-xs font-bold text-ink">Proyek A</div>
+      </div>
+      <div class="h-6 w-px bg-line hidden sm:block"></div>
+      <div class="min-w-[92px]">
+        <div class="text-[10px] uppercase tracking-wider text-muted font-semibold">NPV</div>
+        <div id="kpi-npv" class="font-mono text-xs sm:text-sm font-bold text-tealbrand tabular-nums">Rp 0 jt</div>
+      </div>
+      <div class="min-w-[66px]">
+        <div class="text-[10px] uppercase tracking-wider text-muted font-semibold">IRR</div>
+        <div id="kpi-irr" class="font-mono text-xs sm:text-sm font-bold text-ink tabular-nums">0,00%</div>
+      </div>
+      <div class="min-w-[54px]">
+        <div class="text-[10px] uppercase tracking-wider text-muted font-semibold">PI</div>
+        <div id="kpi-pi" class="font-mono text-xs sm:text-sm font-bold text-ink tabular-nums">0,00×</div>
+      </div>
+      <div class="min-w-[76px]">
+        <div class="text-[10px] uppercase tracking-wider text-muted font-semibold">Payback</div>
+        <div id="kpi-pp" class="font-mono text-xs sm:text-sm font-semibold text-ink tabular-nums">0,0 thn</div>
+      </div>
+      <div class="min-w-[84px]">
+        <div class="text-[10px] uppercase tracking-wider text-muted font-semibold">Disc. Payback</div>
+        <div id="kpi-dpp" class="font-mono text-xs sm:text-sm font-semibold text-ink tabular-nums">0,0 thn</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PERBANDINGAN PROYEK A / B / C -->
+  <div id="modal-compare" class="hidden fixed inset-0 z-40 bg-ink/30 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-white border border-line rounded-2xl shadow-xl w-full max-w-2xl overflow-hidden">
+      <div class="px-4 py-3 border-b border-line flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-bold text-ink">Perbandingan Proyek Investasi (Mutually Exclusive)</h2>
+          <p class="text-[11px] text-muted">Menampilkan hasil pada WACC efektif &amp; skenario uji stres saat ini</p>
+        </div>
+        <button id="btn-close-compare" class="p-1 rounded-lg hover:bg-slate-100 text-muted hover:text-ink">&times;</button>
+      </div>
+      <div class="p-4 overflow-x-auto">
+        <table class="w-full text-xs text-left border-collapse">
+          <thead>
+            <tr class="border-b border-line text-[10px] uppercase tracking-wider text-muted">
+              <th class="py-2 pr-2">Proyek</th>
+              <th class="py-2 px-2 text-right">I₀</th>
+              <th class="py-2 px-2 text-right">NPV</th>
+              <th class="py-2 px-2 text-right">IRR</th>
+              <th class="py-2 px-2 text-right">PI</th>
+              <th class="py-2 px-2 text-right">PP</th>
+              <th class="py-2 pl-2 text-right">DPP</th>
+            </tr>
+          </thead>
+          <tbody id="compare-tbody" class="font-mono tabular-nums"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PENGATURAN API KEY GEMINI (OPSIONAL) -->
+  <div id="modal-settings" class="hidden fixed inset-0 z-40 bg-ink/30 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-white border border-line rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+      <div class="px-4 py-3 border-b border-line flex items-center justify-between">
+        <h2 class="text-sm font-bold text-ink">Pengaturan Mesin GenAI (Opsional)</h2>
+        <button id="btn-close-settings" class="p-1 rounded-lg hover:bg-slate-100 text-muted hover:text-ink">&times;</button>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <p class="text-slate-600 leading-relaxed">
+          Untuk penggunaan di <strong>GitHub Pages</strong> atau offline tanpa kunci API, aplikasi otomatis memakai <strong>Mesin GenAI Simulasi Lokal</strong> yang akurat secara matematis. Jika Anda ingin mengaktifkan Gemini API langsung, masukkan API Key di bawah ini (tersimpan sementara di memori browser Anda).
+        </p>
+        <div>
+          <label for="input-api-key" class="font-semibold text-ink block mb-1">Gemini API Key</label>
+          <input id="input-api-key" type="password" placeholder="AIzaSy..." class="w-full rounded-lg border border-line px-3 py-2 text-xs font-mono focus:outline-none focus:border-ink" />
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button id="btn-clear-key" class="px-3 py-1.5 rounded-lg border border-line hover:bg-slate-100 font-medium">Gunakan Simulasi Lokal</button>
+          <button id="btn-save-key" class="px-3 py-1.5 rounded-lg bg-ink hover:bg-slate-800 text-white font-semibold">Simpan Key</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST MESSAGE BOX (NO alert()) -->
+  <div id="toast-container" class="fixed top-14 right-3 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    /*************************************************************************
+     * 1. FINANCIAL DATA, CURATED FALLBACK CASES & STATE
+     *************************************************************************/
+    const LOCAL_CASES = [
+      {
+        title: 'Ekspansi Armada Logistik Sulawesi',
+        industry: 'Transportasi & Logistik',
+        budgetLimit: 1000,
+        wacc: 12,
+        description: 'Manajemen menilai 3 proyek eksklusif dengan pagu Rp 1.000 jt. Proyek A menawarkan IRR lebih tinggi dan balik modal cepat (modal kecil), Proyek B menawarkan NPV terbesar, sedangkan Proyek C rentan berbalik rugi jika suku bunga naik.',
+        trap: 'Konflik NPV vs IRR antara Proyek A dan B, serta sensitivitas tinggi pada Proyek C.',
+        projects: [
+          { code: 'A', name: 'Proyek A: Truk Rute Pendek', i0: 400, cfs: [190, 175, 160, 120, 90] },
+          { code: 'B', name: 'Proyek B: Gudang Pendingin', i0: 850, cfs: [240, 290, 320, 340, 360] },
+          { code: 'C', name: 'Proyek C: Dermaga Ekspor', i0: 700, cfs: [90, 130, 180, 250, 380] }
+        ]
+      },
+      {
+        title: 'Modernisasi Pabrik Kopi Toraja',
+        industry: 'Agribisnis & Manufaktur',
+        budgetLimit: 900,
+        wacc: 11.5,
+        description: 'Produsen kopi mempertimbangkan otomatisasi mesin sangrai, perluasan kafe roastery, atau lini ekspor dingin. Amati bagaimana arus kas yang menumpuk di tahun akhir sangat sensitif terhadap kenaikan WACC.',
+        trap: 'Proyek C tampak besar secara nominal namun PV-nya tergerus drastis di tahun ke-4 dan ke-5.',
+        projects: [
+          { code: 'A', name: 'Proyek A: Mesin Sangrai Otomatis', i0: 350, cfs: [165, 155, 140, 105, 85] },
+          { code: 'B', name: 'Proyek B: Ekspansi Roastery', i0: 750, cfs: [220, 260, 290, 300, 310] },
+          { code: 'C', name: 'Proyek C: Cold Brew Ekspor', i0: 650, cfs: [80, 120, 160, 240, 350] }
+        ]
+      },
+      {
+        title: 'Digitalisasi Jaringan Klinik Kesehatan',
+        industry: 'Layanan Kesehatan',
+        budgetLimit: 1200,
+        wacc: 10.5,
+        description: 'Jaringan klinik mengevaluasi sistem telemedisin, alat laboratorium modern, dan pembukaan cabang baru. Uji skenario keterlambatan +1 tahun untuk melihat dampaknya terhadap Discounted Payback Period.',
+        trap: 'Proyek dengan investasi besar (B) tetap unggul NPV, tetapi risiko keterlambatan menggeser balik modal.',
+        projects: [
+          { code: 'A', name: 'Proyek A: Aplikasi Telemedisin', i0: 450, cfs: [210, 195, 175, 140, 110] },
+          { code: 'B', name: 'Proyek B: Unit Diagnostik 3D', i0: 950, cfs: [280, 330, 360, 380, 390] },
+          { code: 'C', name: 'Proyek C: Cabang Pinggiran Kota', i0: 800, cfs: [110, 160, 210, 270, 390] }
+        ]
+      },
+      {
+        title: 'Transisi Energi Surya Kawasan Industri',
+        industry: 'Energi Terbarukan',
+        budgetLimit: 1500,
+        wacc: 13,
+        description: 'Perusahaan manufaktur memilih antara panel surya atap skala kecil, PLTS terpadu kapasitas besar, atau baterai penyimpanan energi. Perhatikan titik impas NPV pada lanskap 3D.',
+        trap: 'Kenaikan WACC +3% mendorong Proyek C melewati tebing NPV negatif.',
+        projects: [
+          { code: 'A', name: 'Proyek A: Solar Atap Gedung', i0: 500, cfs: [245, 220, 195, 155, 120] },
+          { code: 'B', name: 'Proyek B: PLTS Terpadu', i0: 1100, cfs: [320, 380, 420, 440, 460] },
+          { code: 'C', name: 'Proyek C: Sistem Baterai Besar', i0: 900, cfs: [120, 170, 240, 320, 470] }
+        ]
+      }
+    ];
+
+    const state = {
+      caseIndex: 0,
+      currentCase: JSON.parse(JSON.stringify(LOCAL_CASES[0])),
+      activeProjIdx: 0,
+      wacc: LOCAL_CASES[0].wacc,       // %
+      waccBump: 0,                      // %
+      shockPct: 0,                      // % (-30 to +30)
+      delayed: false,                   // +1 year delay
+      selectedYearIdx: null,            // 0..4
+      phase: 1,
+      drawerOpen: true,
+      vrMode: false,
+      apiKey: '',
+      genAiLive: false,
+      elapsedSeconds: 0,
+      highlightTarget: null,
+      highlightTimer: 0,
+      lastEval: null,
+      checklist: {
+        wacc: false,
+        bar: false,
+        podium: false,
+        stress: false,
+        eval: false
+      }
+    };
+
+    /*************************************************************************
+     * 2. EXACT FINANCIAL MATH ENGINE
+     *************************************************************************/
+    function fmtRp(val) {
+      const sign = val < 0 ? '-' : '';
+      const abs = Math.abs(Math.round(val));
+      return `${sign}Rp ${abs.toLocaleString('id-ID')} jt`;
+    }
+
+    function fmtPct(val) {
+      if (val === null || Number.isNaN(val)) return 'N/A';
+      return `${val.toFixed(2).replace('.', ',')}%`;
+    }
+
+    function getEffectiveWACC() {
+      return (state.wacc + state.waccBump) / 100;
+    }
+
+    function getEffectiveCFs(proj, shockOverride = null) {
+      const s = (shockOverride !== null ? shockOverride : state.shockPct) / 100;
+      return proj.cfs.map(cf => cf * (1 + s));
+    }
+
+    function computeNPV(i0, cfs, r, delayed = false) {
+      let sumPV = 0;
+      for (let i = 0; i < cfs.length; i++) {
+        const t = delayed ? i + 2 : i + 1;
+        sumPV += cfs[i] / Math.pow(1 + r, t);
+      }
+      return { npv: sumPV - i0, sumPV };
+    }
+
+    function computeIRR(i0, cfs, delayed = false) {
+      const f = (r) => computeNPV(i0, cfs, r, delayed).npv;
+      let low = -0.45;
+      let high = 2.0;
+      const step = 0.01;
+      let prevR = low;
+      let prevF = f(prevR);
+      let bracketFound = false;
+
+      for (let r = low + step; r <= high; r += step) {
+        const curF = f(r);
+        if (prevF === 0) return prevR * 100;
+        if (prevF * curF < 0) {
+          low = prevR;
+          high = r;
+          bracketFound = true;
+          break;
+        }
+        prevR = r;
+        prevF = curF;
+      }
+
+      if (!bracketFound) return null;
+
+      for (let iter = 0; iter < 60; iter++) {
+        const mid = (low + high) / 2;
+        const fm = f(mid);
+        if (Math.abs(fm) < 1e-6) return mid * 100;
+        if (f(low) * fm <= 0) high = mid;
+        else low = mid;
+      }
+      return ((low + high) / 2) * 100;
+    }
+
+    function computePayback(i0, cfs, r, discounted = false, delayed = false) {
+      let cum = 0;
+      const maxYears = delayed ? cfs.length + 1 : cfs.length;
+      if (delayed) {
+        // Year 1 has 0 inflow when delayed
+        cum = 0;
+      }
+      for (let i = 0; i < cfs.length; i++) {
+        const t = delayed ? i + 2 : i + 1;
+        const flow = discounted ? cfs[i] / Math.pow(1 + r, t) : cfs[i];
+        const prev = cum;
+        cum += flow;
+        if (cum >= i0 && flow > 0) {
+          const frac = (i0 - prev) / flow;
+          return (t - 1) + frac;
+        }
+      }
+      return `> ${maxYears.toFixed(1).replace('.', ',')} thn`;
+    }
+
+    function calculateMetrics(proj, rOverride = null, shockOverride = null) {
+      const r = rOverride !== null ? rOverride : getEffectiveWACC();
+      const cfs = getEffectiveCFs(proj, shockOverride);
+      const pvs = cfs.map((cf, i) => {
+        const t = state.delayed ? i + 2 : i + 1;
+        return cf / Math.pow(1 + r, t);
+      });
+      const { npv, sumPV } = computeNPV(proj.i0, cfs, r, state.delayed);
+      const pi = proj.i0 > 0 ? sumPV / proj.i0 : 0;
+      const irr = computeIRR(proj.i0, cfs, state.delayed);
+      const ppRaw = computePayback(proj.i0, cfs, r, false, state.delayed);
+      const dppRaw = computePayback(proj.i0, cfs, r, true, state.delayed);
+
+      return {
+        i0: proj.i0,
+        cfs,
+        pvs,
+        npv,
+        sumPV,
+        pi,
+        irr,
+        pp: typeof ppRaw === 'number' ? `${ppRaw.toFixed(2).replace('.', ',')} thn` : ppRaw,
+        dpp: typeof dppRaw === 'number' ? `${dppRaw.toFixed(2).replace('.', ',')} thn` : dppRaw,
+      };
+    }
+
+    /*************************************************************************
+     * 3. TOAST NOTIFICATION UTILITY (NO alert())
+     *************************************************************************/
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const div = document.createElement('div');
+      const colors = {
+        info: 'bg-white border-line text-ink',
+        success: 'bg-teal-50 border-tealbrand/40 text-tealbrand',
+        warn: 'bg-amber-50 border-amberbrand/40 text-amberbrand',
+        error: 'bg-rose-50 border-crimsonbrand/40 text-crimsonbrand'
+      };
+      div.className = `pointer-events-auto px-3 py-2 rounded-xl border shadow-md text-xs font-medium transition-all duration-300 ${colors[type] || colors.info}`;
+      div.textContent = msg;
+      container.appendChild(div);
+      setTimeout(() => {
+        div.style.opacity = '0';
+        div.style.transform = 'translateY(-6px)';
+        setTimeout(() => div.remove(), 300);
+      }, 3200);
+    }
+
+    function markChecklist(key) {
+      if (!state.checklist[key]) {
+        state.checklist[key] = true;
+        const el = document.getElementById(`chk-${key}`);
+        if (el) el.checked = true;
+        const done = Object.values(state.checklist).filter(Boolean).length;
+        document.getElementById('checklist-count').textContent = `${done}/5`;
+      }
+    }
+
+    /*************************************************************************
+     * 4. THREE.JS 3D/VR SCENE SETUP (PROCEDURAL GEOMETRY)
+     *************************************************************************/
+    let scene, camera, renderer, container;
+    let cameraTarget = new THREE.Vector3(0.5, 1.2, 0);
+    let camSpherical = { theta: 0.35, phi: 1.08, radius: 19.5 };
+    let isDragging = false;
+    let dragMoved = false;
+    let prevMouse = { x: 0, y: 0 };
+    const keysDown = new Set();
+
+    // 3D Groups & Meshes
+    const zoneA = new THREE.Group(); // Cash Flow & PV Monument
+    const zoneB = new THREE.Group(); // NPV Sensitivity Surface
+    const zoneC = new THREE.Group(); // 3 Project Podiums
+    const clickableObjects = [];
+
+    let i0Mesh, i0Label;
+    const yearMeshes = []; // { nominal, pv, label, group, currentNomH, currentPvH, targetNomH, targetPvH }
+    let terrainMesh, terrainMarker;
+    const podiumItems = []; // { mesh, label, idx, currentH, targetH }
+    let highlightRing;
+
+    function makeTextSprite(text, subText = '', color = '#0F172A', bg = 'rgba(255,255,255,0.92)') {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 96;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = bg;
+      ctx.strokeStyle = '#CBD5E1';
+      ctx.lineWidth = 3;
+      const r = 16;
+      ctx.beginPath();
+      ctx.roundRect(6, 6, 244, 84, r);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = color;
+      ctx.font = 'bold 28px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(text, 128, 44);
+
+      if (subText) {
+        ctx.fillStyle = '#475569';
+        ctx.font = '500 22px JetBrains Mono, monospace';
+        ctx.fillText(subText, 128, 74);
+      }
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.needsUpdate = true;
+      const mat = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.set(2.1, 0.78, 1);
+      return sprite;
+    }
+
+    function updateTextSprite(sprite, text, subText = '', color = '#0F172A') {
+      const canvas = sprite.material.map.image;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = 'rgba(255,255,255,0.94)';
+      ctx.strokeStyle = '#CBD5E1';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(6, 6, 244, 84, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = color;
+      ctx.font = 'bold 28px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(text, 128, 44);
+      if (subText) {
+        ctx.fillStyle = '#475569';
+        ctx.font = '500 21px JetBrains Mono, monospace';
+        ctx.fillText(subText, 128, 74);
+      }
+      sprite.material.map.needsUpdate = true;
+    }
+
+    function initScene() {
+      container = document.getElementById('scene-container');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xF8FAFC);
+      scene.fog = new THREE.Fog(0xF8FAFC, 26, 62);
+
+      camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 120);
+      updateCameraPosition();
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      // Lighting: Bright minimalist gallery
+      const hemi = new THREE.HemisphereLight(0xFFFFFF, 0xCBD5E1, 0.9);
+      hemi.position.set(0, 20, 0);
+      scene.add(hemi);
+
+      const dir = new THREE.DirectionalLight(0xFFFFFF, 0.75);
+      dir.position.set(12, 18, 12);
+      dir.castShadow = true;
+      dir.shadow.mapSize.width = 2048;
+      dir.shadow.mapSize.height = 2048;
+      scene.add(dir);
+
+      // Architectural Floor Grid
+      const grid = new THREE.GridHelper(60, 40, 0xCBD5E1, 0xE2E8F0);
+      grid.position.y = -0.02;
+      scene.add(grid);
+
+      // Add Zones
+      zoneA.position.set(-4.6, 0, -0.5);
+      zoneB.position.set(5.4, 0, -0.5);
+      zoneC.position.set(0.3, 0, 5.2);
+      scene.add(zoneA, zoneB, zoneC);
+
+      buildZoneA();
+      buildZoneB();
+      buildZoneC();
+
+      // Animated Highlight Beacon Ring (for GenAI diagnostics)
+      const ringGeo = new THREE.RingGeometry(0.9, 1.15, 32);
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xB45309, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
+      highlightRing = new THREE.Mesh(ringGeo, ringMat);
+      highlightRing.rotation.x = -Math.PI / 2;
+      highlightRing.visible = false;
+      scene.add(highlightRing);
+
+      bindSceneEvents();
+      refresh3DTargets();
+    }
+
+    function buildZoneA() {
+      // Zero-NPV translucent horizontal plane
+      const planeGeo = new THREE.BoxGeometry(9.2, 0.06, 3.2);
+      const planeMat = new THREE.MeshStandardMaterial({ color: 0xE2E8F0, transparent: true, opacity: 0.75, roughness: 0.6 });
+      const plane = new THREE.Mesh(planeGeo, planeMat);
+      plane.position.set(0.2, 0, 0);
+      plane.receiveShadow = true;
+      zoneA.add(plane);
+
+      const zoneLabel = makeTextSprite('ZONA A', 'Arus Kas vs PV', '#0F172A');
+      zoneLabel.position.set(0.2, 6.2, -1.3);
+      zoneLabel.scale.set(2.4, 0.85, 1);
+      zoneA.add(zoneLabel);
+
+      // Year 0 Initial Investment bar (extends DOWNWARD in crimson)
+      const i0Geo = new THREE.BoxGeometry(0.95, 1, 0.95);
+      const i0Mat = new THREE.MeshStandardMaterial({ color: 0xBE123C, roughness: 0.35, metalness: 0.05 });
+      i0Mesh = new THREE.Mesh(i0Geo, i0Mat);
+      i0Mesh.position.set(-3.3, -1, 0);
+      i0Mesh.castShadow = true;
+      zoneA.add(i0Mesh);
+
+      i0Label = makeTextSprite('Thn 0 (I₀)', '-Rp 400 jt', '#BE123C');
+      i0Label.position.set(-3.3, -2.5, 0);
+      zoneA.add(i0Label);
+
+      // Years 1..5 paired columns
+      for (let i = 0; i < 5; i++) {
+        const x = -1.7 + i * 1.45;
+        const g = new THREE.Group();
+        g.position.set(x, 0, 0);
+
+        // Outer Nominal CF shell (slate translucent)
+        const nomGeo = new THREE.BoxGeometry(1.02, 1, 1.02);
+        const nomMat = new THREE.MeshStandardMaterial({
+          color: 0x334155,
+          transparent: true,
+          opacity: 0.24,
+          roughness: 0.5
+        });
+        const nomMesh = new THREE.Mesh(nomGeo, nomMat);
+        nomMesh.position.y = 0.5;
+        nomMesh.userData = { type: 'year_bar', yearIdx: i };
+        g.add(nomMesh);
+        clickableObjects.push(nomMesh);
+
+        // Crisp wireframe outline
+        const wire = new THREE.LineSegments(
+          new THREE.EdgesGeometry(nomGeo),
+          new THREE.LineBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.55 })
+        );
+        nomMesh.add(wire);
+
+        // Inner Present Value (PV) solid column (teal)
+        const pvGeo = new THREE.BoxGeometry(0.68, 1, 0.68);
+        const pvMat = new THREE.MeshStandardMaterial({ color: 0x0F766E, roughness: 0.25, metalness: 0.08 });
+        const pvMesh = new THREE.Mesh(pvGeo, pvMat);
+        pvMesh.position.y = 0.5;
+        pvMesh.castShadow = true;
+        pvMesh.userData = { type: 'year_bar', yearIdx: i };
+        g.add(pvMesh);
+        clickableObjects.push(pvMesh);
+
+        // Floating label
+        const lbl = makeTextSprite(`Thn ${i + 1}`, 'PV: Rp 0', '#0F766E');
+        lbl.position.y = 2.6;
+        g.add(lbl);
+
+        zoneA.add(g);
+        yearMeshes.push({
+          nominal: nomMesh,
+          pv: pvMesh,
+          label: lbl,
+          group: g,
+          currentNomH: 1,
+          currentPvH: 0.8,
+          targetNomH: 1,
+          targetPvH: 0.8
+        });
+      }
+    }
+
+    function buildZoneB() {
+      const zoneLabel = makeTextSprite('ZONA B', 'Lanskap NPV 3D', '#0F172A');
+      zoneLabel.position.set(0, 5.2, -3.5);
+      zoneLabel.scale.set(2.4, 0.85, 1);
+      zoneB.add(zoneLabel);
+
+      // Base frame
+      const baseGeo = new THREE.BoxGeometry(7.6, 0.08, 6.2);
+      const baseMat = new THREE.MeshStandardMaterial({ color: 0xE2E8F0, roughness: 0.7 });
+      const base = new THREE.Mesh(baseGeo, baseMat);
+      base.position.y = -0.05;
+      zoneB.add(base);
+
+      // Terrain mesh: WACC (X: 4%..24%) vs Shock (Z: -30%..+30%)
+      const segX = 24;
+      const segZ = 24;
+      const geo = new THREE.PlaneGeometry(7.2, 5.8, segX, segZ);
+      geo.rotateX(-Math.PI / 2);
+      const count = geo.attributes.position.count;
+      const colors = new Float32Array(count * 3);
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+      const mat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        side: THREE.DoubleSide,
+        roughness: 0.42,
+        metalness: 0.05
+      });
+      terrainMesh = new THREE.Mesh(geo, mat);
+      zoneB.add(terrainMesh);
+
+      // Marker sphere pinned at current (r, shock)
+      const sGeo = new THREE.SphereGeometry(0.28, 24, 24);
+      const sMat = new THREE.MeshStandardMaterial({ color: 0x0F172A, emissive: 0xB45309, emissiveIntensity: 0.5 });
+      terrainMarker = new THREE.Mesh(sGeo, sMat);
+      zoneB.add(terrainMarker);
+
+      // Axis labels
+      const xLbl = makeTextSprite('WACC →', '4% – 24%', '#334155');
+      xLbl.position.set(0, 0.45, 3.6);
+      xLbl.scale.set(2.0, 0.7, 1);
+      zoneB.add(xLbl);
+
+      const zLbl = makeTextSprite('Shock CF', '-30%..+30%', '#334155');
+      zLbl.position.set(-4.3, 0.45, 0);
+      zLbl.scale.set(2.0, 0.7, 1);
+      zoneB.add(zLbl);
+    }
+
+    function updateZoneBTerrain() {
+      const proj = state.currentCase.projects[state.activeProjIdx];
+      const pos = terrainMesh.geometry.attributes.position;
+      const col = terrainMesh.geometry.attributes.color;
+      const tmpColor = new THREE.Color();
+
+      const scaleY = 0.0042; // vertical scale per Rp jt
+
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i); // -3.6 .. +3.6
+        const z = pos.getZ(i); // -2.9 .. +2.9
+        const rPct = 4 + ((x + 3.6) / 7.2) * 20;      // 4% .. 24%
+        const sPct = -30 + ((z + 2.9) / 5.8) * 60;    // -30% .. +30%
+
+        const cfs = proj.cfs.map(cf => cf * (1 + sPct / 100));
+        const { npv } = computeNPV(proj.i0, cfs, rPct / 100, state.delayed);
+        const y = Math.max(-1.6, Math.min(3.2, npv * scaleY));
+        pos.setY(i, y);
+
+        if (npv >= 0) {
+          const t = Math.min(1, npv / 550);
+          tmpColor.setRGB(
+            THREE.MathUtils.lerp(0.95, 0.06, t),
+            THREE.MathUtils.lerp(0.96, 0.46, t),
+            THREE.MathUtils.lerp(0.96, 0.43, t)
+          );
+        } else {
+          const t = Math.min(1, Math.abs(npv) / 450);
+          tmpColor.setRGB(
+            THREE.MathUtils.lerp(0.96, 0.75, t),
+            THREE.MathUtils.lerp(0.94, 0.07, t),
+            THREE.MathUtils.lerp(0.94, 0.24, t)
+          );
+        }
+        col.setXYZ(i, tmpColor.r, tmpColor.g, tmpColor.b);
+      }
+      pos.needsUpdate = true;
+      col.needsUpdate = true;
+      terrainMesh.geometry.computeVertexNormals();
+
+      // Pin marker at current (r_eff, shockPct)
+      const rEff = Math.max(4, Math.min(24, state.wacc + state.waccBump));
+      const sEff = Math.max(-30, Math.min(30, state.shockPct));
+      const mx = -3.6 + ((rEff - 4) / 20) * 7.2;
+      const mz = -2.9 + ((sEff + 30) / 60) * 5.8;
+      const m = calculateMetrics(proj);
+      const my = Math.max(-1.6, Math.min(3.2, m.npv * scaleY)) + 0.34;
+      terrainMarker.position.set(mx, my, mz);
+    }
+
+    function buildZoneC() {
+      const zoneLabel = makeTextSprite('ZONA C', 'Podium Proyek A/B/C', '#0F172A');
+      zoneLabel.position.set(0, 3.1, -1.3);
+      zoneLabel.scale.set(2.4, 0.85, 1);
+      zoneC.add(zoneLabel);
+
+      const baseGeo = new THREE.BoxGeometry(7.8, 0.14, 2.4);
+      const baseMat = new THREE.MeshStandardMaterial({ color: 0xE2E8F0, roughness: 0.65 });
+      const base = new THREE.Mesh(baseGeo, baseMat);
+      base.position.y = -0.07;
+      zoneC.add(base);
+
+      for (let i = 0; i < 3; i++) {
+        const x = -2.4 + i * 2.4;
+        const geo = new THREE.BoxGeometry(1.5, 1, 1.5);
+        const mat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.3, metalness: 0.08 });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(x, 0.5, 0);
+        mesh.castShadow = true;
+        mesh.userData = { type: 'podium', projIdx: i };
+        zoneC.add(mesh);
+        clickableObjects.push(mesh);
+
+        const lbl = makeTextSprite(`Proyek ${['A', 'B', 'C'][i]}`, 'NPV: Rp 0', '#0F172A');
+        lbl.position.set(x, 2.0, 0);
+        lbl.scale.set(2.0, 0.72, 1);
+        zoneC.add(lbl);
+
+        podiumItems.push({ mesh, label: lbl, idx: i, currentH: 1, targetH: 1 });
+      }
+    }
+
+    function refresh3DTargets() {
+      const proj = state.currentCase.projects[state.activeProjIdx];
+      const m = calculateMetrics(proj);
+      const scaleH = 0.011;
+
+      // Update Year 0 Initial Investment bar (downward)
+      const i0H = Math.max(0.4, Math.min(4.2, proj.i0 * 0.0032));
+      i0Mesh.scale.y = i0H;
+      i0Mesh.position.y = -i0H / 2;
+      updateTextSprite(i0Label, 'Thn 0 (I₀)', `-${fmtRp(proj.i0)}`, '#BE123C');
+      i0Label.position.y = -i0H - 0.55;
+
+      // Update Years 1..5 towers
+      for (let i = 0; i < 5; i++) {
+        const tLabel = state.delayed ? i + 2 : i + 1;
+        const nomH = Math.max(0.2, m.cfs[i] * scaleH);
+        const pvH = Math.max(0.15, m.pvs[i] * scaleH);
+        const ym = yearMeshes[i];
+        ym.targetNomH = nomH;
+        ym.targetPvH = pvH;
+
+        const isSel = state.selectedYearIdx === i;
+        ym.pv.material.color.setHex(isSel ? 0xB45309 : 0x0F766E);
+        updateTextSprite(
+          ym.label,
+          `Thn ${tLabel}`,
+          `PV: ${Math.round(m.pvs[i])} jt`,
+          isSel ? '#B45309' : '#0F766E'
+        );
+      }
+
+      // Update Zone B terrain
+      updateZoneBTerrain();
+
+      // Update Zone C podiums
+      state.currentCase.projects.forEach((p, i) => {
+        const pm = calculateMetrics(p);
+        const h = Math.max(0.35, Math.min(3.2, 0.7 + pm.npv * 0.0042));
+        const item = podiumItems[i];
+        item.targetH = h;
+        const isActive = i === state.activeProjIdx;
+        if (pm.npv < 0) {
+          item.mesh.material.color.setHex(0xBE123C);
+        } else if (isActive) {
+          item.mesh.material.color.setHex(0x0F766E);
+        } else {
+          item.mesh.material.color.setHex(0x64748B);
+        }
+        updateTextSprite(
+          item.label,
+          `Proyek ${p.code}`,
+          `NPV ${Math.round(pm.npv)} jt`,
+          pm.npv < 0 ? '#BE123C' : (isActive ? '#0F766E' : '#0F172A')
+        );
+      });
+    }
+
+    function updateCameraPosition() {
+      const sinPhi = Math.sin(camSpherical.phi);
+      camera.position.set(
+        cameraTarget.x + camSpherical.radius * sinPhi * Math.sin(camSpherical.theta),
+        cameraTarget.y + camSpherical.radius * Math.cos(camSpherical.phi),
+        cameraTarget.z + camSpherical.radius * sinPhi * Math.cos(camSpherical.theta)
+      );
+      camera.lookAt(cameraTarget);
+    }
+
+    function setCameraPreset(preset) {
+      if (preset === 'orbit') {
+        cameraTarget.set(0.5, 1.2, 0.2);
+        camSpherical = { theta: 0.35, phi: 1.08, radius: 19.5 };
+      } else if (preset === 'top') {
+        cameraTarget.set(0.5, 0, 0.8);
+        camSpherical = { theta: 0.0, phi: 0.12, radius: 22 };
+      } else if (preset === 'surface') {
+        cameraTarget.set(5.4, 0.6, -0.5);
+        camSpherical = { theta: 0.65, phi: 1.02, radius: 11.5 };
+      } else if (preset === 'reset') {
+        cameraTarget.set(0.5, 1.2, 0.2);
+        camSpherical = { theta: 0.35, phi: 1.08, radius: 19.5 };
+      }
+      updateCameraPosition();
+    }
+
+    function bindSceneEvents() {
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        isDragging = true;
+        dragMoved = false;
+        prevMouse = { x: e.clientX, y: e.clientY };
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - prevMouse.x;
+        const dy = e.clientY - prevMouse.y;
+        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragMoved = true;
+        camSpherical.theta -= dx * 0.0065;
+        camSpherical.phi = Math.max(0.12, Math.min(1.48, camSpherical.phi - dy * 0.0065));
+        prevMouse = { x: e.clientX, y: e.clientY };
+        updateCameraPosition();
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (!dragMoved && isDragging) {
+          const rect = renderer.domElement.getBoundingClientRect();
+          pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          raycaster.setFromCamera(pointer, camera);
+          const hits = raycaster.intersectObjects(clickableObjects, false);
+          if (hits.length > 0) {
+            const data = hits[0].object.userData;
+            if (data.type === 'podium') {
+              selectProject(data.projIdx);
+              markChecklist('podium');
+              showToast(`Beralih ke ${state.currentCase.projects[data.projIdx].name}`, 'info');
+            } else if (data.type === 'year_bar') {
+              state.selectedYearIdx = data.yearIdx;
+              markChecklist('bar');
+              switchDrawerTab('manipulasi');
+              updateSelectedYearInfo();
+              refresh3DTargets();
+            }
+          }
+        }
+        isDragging = false;
+      });
+
+      renderer.domElement.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        camSpherical.radius = Math.max(6, Math.min(36, camSpherical.radius + e.deltaY * 0.014));
+        updateCameraPosition();
+      }, { passive: false });
+
+      window.addEventListener('keydown', (e) => {
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+        keysDown.add(e.key.toLowerCase());
+      });
+      window.addEventListener('keyup', (e) => keysDown.delete(e.key.toLowerCase()));
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    }
+
+    function applyHighlightBeacon(target) {
+      state.highlightTarget = target;
+      state.highlightTimer = 6.0;
+      if (!target) {
+        highlightRing.visible = false;
+        return;
+      }
+      highlightRing.visible = true;
+      if (target === 'npv_surface') highlightRing.position.set(5.4, 0.25, -0.5);
+      else if (target === 'year_bar_4') highlightRing.position.set(-4.6 + (-1.7 + 3 * 1.45), 0.12, -0.5);
+      else if (target === 'year_bar_5') highlightRing.position.set(-4.6 + (-1.7 + 4 * 1.45), 0.12, -0.5);
+      else if (target === 'podium_a') highlightRing.position.set(0.3 - 2.4, 0.15, 5.2);
+      else if (target === 'podium_b') highlightRing.position.set(0.3, 0.15, 5.2);
+      else if (target === 'podium_c') highlightRing.position.set(0.3 + 2.4, 0.15, 5.2);
+    }
+
+    let lastTime = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      // Keyboard WASD / Arrow camera pan
+      const panSpeed = 6.0 * dt;
+      if (keysDown.has('w') || keysDown.has('arrowup')) cameraTarget.z -= panSpeed;
+      if (keysDown.has('s') || keysDown.has('arrowdown')) cameraTarget.z += panSpeed;
+      if (keysDown.has('a') || keysDown.has('arrowleft')) cameraTarget.x -= panSpeed;
+      if (keysDown.has('d') || keysDown.has('arrowright')) cameraTarget.x += panSpeed;
+      if (keysDown.size > 0) updateCameraPosition();
+
+      // Smooth lerping for Year bars
+      yearMeshes.forEach((ym) => {
+        ym.currentNomH = THREE.MathUtils.lerp(ym.currentNomH, ym.targetNomH, 0.12);
+        ym.currentPvH = THREE.MathUtils.lerp(ym.currentPvH, ym.targetPvH, 0.12);
+        ym.nominal.scale.y = ym.currentNomH;
+        ym.nominal.position.y = ym.currentNomH / 2;
+        ym.pv.scale.y = ym.currentPvH;
+        ym.pv.position.y = ym.currentPvH / 2;
+        ym.label.position.y = ym.currentNomH + 0.55;
+      });
+
+      // Smooth lerping for Podiums
+      podiumItems.forEach((item) => {
+        item.currentH = THREE.MathUtils.lerp(item.currentH, item.targetH, 0.12);
+        item.mesh.scale.y = item.currentH;
+        item.mesh.position.y = item.currentH / 2;
+        item.label.position.y = item.currentH + 0.55;
+      });
+
+      // Highlight ring pulse
+      if (highlightRing.visible) {
+        state.highlightTimer -= dt;
+        const s = 1 + 0.25 * Math.sin(now * 0.008);
+        highlightRing.scale.set(s, s, 1);
+        if (state.highlightTimer <= 0) highlightRing.visible = false;
+      }
+
+      // Render: Normal or Stereoscopic VR Split-Screen
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      if (state.vrMode) {
+        renderer.setScissorTest(true);
+        const halfW = Math.floor(w / 2);
+        const eyeOffset = 0.28;
+        const right = new THREE.Vector3().subVectors(cameraTarget, camera.position).cross(camera.up).normalize();
+
+        // Left eye
+        const camL = camera.clone();
+        camL.aspect = halfW / h;
+        camL.updateProjectionMatrix();
+        camL.position.copy(camera.position).addScaledVector(right, -eyeOffset);
+        camL.lookAt(cameraTarget);
+        renderer.setViewport(0, 0, halfW, h);
+        renderer.setScissor(0, 0, halfW, h);
+        renderer.render(scene, camL);
+
+        // Right eye
+        const camR = camera.clone();
+        camR.aspect = halfW / h;
+        camR.updateProjectionMatrix();
+        camR.position.copy(camera.position).addScaledVector(right, eyeOffset);
+        camR.lookAt(cameraTarget);
+        renderer.setViewport(halfW, 0, halfW, h);
+        renderer.setScissor(halfW, 0, halfW, h);
+        renderer.render(scene, camR);
+
+        renderer.setScissorTest(false);
+      } else {
+        renderer.setViewport(0, 0, w, h);
+        renderer.render(scene, camera);
+      }
+    }
+
+    /*************************************************************************
+     * 5. UI BINDINGS & SYNCHRONIZATION
+     *************************************************************************/
+    function selectProject(idx) {
+      state.activeProjIdx = idx;
+      document.querySelectorAll('.proj-tab').forEach((btn, i) => {
+        btn.className = i === idx
+          ? 'proj-tab py-1.5 rounded-lg text-[11px] font-semibold border transition bg-ink text-white border-ink'
+          : 'proj-tab py-1.5 rounded-lg text-[11px] font-semibold border transition bg-white text-slate-700 border-line hover:bg-slate-100';
+      });
+      renderCFSliders();
+      updateAllUI();
+    }
+
+    function renderCFSliders() {
+      const containerEl = document.getElementById('cf-sliders-container');
+      const proj = state.currentCase.projects[state.activeProjIdx];
+      document.getElementById('active-proj-label').textContent = `Proyek ${proj.code}`;
+      containerEl.innerHTML = '';
+
+      proj.cfs.forEach((cf, i) => {
+        const tLabel = state.delayed ? i + 2 : i + 1;
+        const row = document.createElement('div');
+        row.innerHTML = `
+          <div class="flex justify-between items-center text-[11px]">
+            <span class="font-medium ${state.selectedYearIdx === i ? 'text-amberbrand font-bold' : 'text-ink'}">Tahun ${tLabel} (CF${i + 1})</span>
+            <span id="val-cf-${i}" class="font-mono font-semibold tabular-nums">${fmtRp(cf)}</span>
+          </div>
+          <input id="slider-cf-${i}" type="range" min="0" max="600" step="10" value="${cf}" class="accent-teal" />
+        `;
+        containerEl.appendChild(row);
+        row.querySelector('input').addEventListener('input', (e) => {
+          proj.cfs[i] = Number(e.target.value);
+          state.selectedYearIdx = i;
+          document.getElementById(`val-cf-${i}`).textContent = fmtRp(proj.cfs[i]);
+          updateSelectedYearInfo();
+          updateAllUI();
+        });
+      });
+    }
+
+    function updateSelectedYearInfo() {
+      if (state.selectedYearIdx === null) return;
+      const i = state.selectedYearIdx;
+      const proj = state.currentCase.projects[state.activeProjIdx];
+      const m = calculateMetrics(proj);
+      const t = state.delayed ? i + 2 : i + 1;
+      const rEff = getEffectiveWACC();
+      const df = (1 / Math.pow(1 + rEff, t)) * 100;
+      document.getElementById('selected-year-title').textContent = `Tahun ${t} Dipilih — Faktor Diskonto ${df.toFixed(1).replace('.', ',')}%`;
+      document.getElementById('selected-year-tip').textContent =
+        `Arus kas nominal ${fmtRp(m.cfs[i])} menyusut menjadi PV ${fmtRp(m.pvs[i])} pada WACC efektif ${fmtPct(rEff * 100)}.`;
+    }
+
+    function updateAllUI() {
+      const proj = state.currentCase.projects[state.activeProjIdx];
+      const m = calculateMetrics(proj);
+      const rEff = getEffectiveWACC() * 100;
+
+      // Case header
+      document.getElementById('case-title').textContent = state.currentCase.title;
+      document.getElementById('case-description').textContent = state.currentCase.description;
+      document.getElementById('case-budget-pill').textContent = `Pagu ${fmtRp(state.currentCase.budgetLimit)}`;
+      document.getElementById('alloc-limit-text').textContent = fmtRp(state.currentCase.budgetLimit);
+
+      // Sliders text
+      document.getElementById('val-wacc').textContent = fmtPct(state.wacc);
+      document.getElementById('slider-wacc').value = state.wacc;
+      document.getElementById('val-i0').textContent = fmtRp(proj.i0);
+      document.getElementById('slider-i0').value = proj.i0;
+      document.getElementById('val-shock').textContent = `${state.shockPct > 0 ? '+' : ''}${state.shockPct}%`;
+      document.getElementById('val-wacc-bump').textContent = `+${state.waccBump.toFixed(1).replace('.', ',')}%`;
+      document.getElementById('val-r-eff').textContent = fmtPct(rEff);
+      document.getElementById('val-shock-eff').textContent = `${state.shockPct > 0 ? '+' : ''}${state.shockPct}%`;
+
+      // KPI Ribbon
+      document.getElementById('kpi-name').textContent = `Proyek ${proj.code}`;
+      const npvEl = document.getElementById('kpi-npv');
+      npvEl.textContent = fmtRp(m.npv);
+      npvEl.className = `font-mono text-xs sm:text-sm font-bold tabular-nums ${m.npv >= 0 ? 'text-tealbrand' : 'text-crimsonbrand'}`;
+      document.getElementById('kpi-irr').textContent = fmtPct(m.irr);
+      document.getElementById('kpi-pi').textContent = `${m.pi.toFixed(2).replace('.', ',')}×`;
+      document.getElementById('kpi-pp').textContent = m.pp;
+      document.getElementById('kpi-dpp').textContent = m.dpp;
+
+      // Feasibility Status Banner
+      const banner = document.getElementById('status-banner');
+      const statusText = document.getElementById('status-text');
+      if (m.npv > 50) {
+        banner.className = 'p-2.5 rounded-xl border border-tealbrand/30 bg-teal-50 text-tealbrand flex items-center justify-between';
+        statusText.textContent = 'LAYAK';
+      } else if (m.npv >= -20) {
+        banner.className = 'p-2.5 rounded-xl border border-amberbrand/30 bg-amber-50 text-amberbrand flex items-center justify-between';
+        statusText.textContent = 'WASPADA';
+      } else {
+        banner.className = 'p-2.5 rounded-xl border border-crimsonbrand/30 bg-rose-50 text-crimsonbrand flex items-center justify-between';
+        statusText.textContent = 'TIDAK LAYAK';
+      }
+
+      updateAllocationUI();
+      refresh3DTargets();
+    }
+
+    function updateAllocationUI() {
+      const a = Number(document.getElementById('alloc-a').value);
+      const b = Number(document.getElementById('alloc-b').value);
+      const c = Number(document.getElementById('alloc-c').value);
+      const total = a + b + c;
+      document.getElementById('alloc-a-val').textContent = `${a}%`;
+      document.getElementById('alloc-b-val').textContent = `${b}%`;
+      document.getElementById('alloc-c-val').textContent = `${c}%`;
+      const usedEl = document.getElementById('alloc-budget-used');
+      usedEl.textContent = `Total: ${total}%`;
+      usedEl.className = `font-mono text-[10px] font-semibold ${total === 100 ? 'text-tealbrand' : 'text-crimsonbrand'}`;
+
+      const projs = state.currentCase.projects;
+      const rpUsed = (a / 100) * projs[0].i0 + (b / 100) * projs[1].i0 + (c / 100) * projs[2].i0;
+      document.getElementById('alloc-rp-used').textContent = fmtRp(rpUsed);
+    }
+
+    function switchDrawerTab(tab) {
+      document.querySelectorAll('.drawer-tab').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = active
+          ? 'drawer-tab py-2 border-b-2 border-ink text-ink'
+          : 'drawer-tab py-2 border-b-2 border-transparent text-muted hover:text-ink';
+      });
+      ['orientasi', 'manipulasi', 'risiko', 'keputusan'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+      });
+    }
+
+    function setPhase(p) {
+      state.phase = p;
+      document.querySelectorAll('.phase-btn').forEach(btn => {
+        const active = Number(btn.dataset.phase) === p;
+        btn.className = active
+          ? 'phase-btn px-2.5 py-1 rounded-full font-medium transition bg-ink text-white'
+          : 'phase-btn px-2.5 py-1 rounded-full font-medium transition text-slate-600 hover:text-ink';
+      });
+      const map = { 1: 'orientasi', 2: 'manipulasi', 3: 'risiko', 4: 'keputusan' };
+      switchDrawerTab(map[p]);
+    }
+
+    function populateCompareModal() {
+      const tbody = document.getElementById('compare-tbody');
+      tbody.innerHTML = '';
+      state.currentCase.projects.forEach((p, idx) => {
+        const m = calculateMetrics(p);
+        const tr = document.createElement('tr');
+        tr.className = `border-b border-line/60 ${idx === state.activeProjIdx ? 'bg-teal-50/50 font-semibold' : ''}`;
+        tr.innerHTML = `
+          <td class="py-2 pr-2 font-sans text-ink">${p.name}</td>
+          <td class="py-2 px-2 text-right">${fmtRp(p.i0)}</td>
+          <td class="py-2 px-2 text-right ${m.npv >= 0 ? 'text-tealbrand' : 'text-crimsonbrand'}">${fmtRp(m.npv)}</td>
+          <td class="py-2 px-2 text-right">${fmtPct(m.irr)}</td>
+          <td class="py-2 px-2 text-right">${m.pi.toFixed(2).replace('.', ',')}×</td>
+          <td class="py-2 px-2 text-right">${m.pp}</td>
+          <td class="py-2 pl-2 text-right">${m.dpp}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    /*************************************************************************
+     * 6. DUAL-MODE GENAI ENGINE (GEMINI API + DETERMINISTIC FALLBACK)
+     *************************************************************************/
+    async function callGeminiJSON(promptText, schema) {
+      const apiKey = state.apiKey.trim();
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+      const payload = {
+        contents: [{ parts: [{ text: promptText }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: schema
+        }
+      };
+
+      const res = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) throw new Error('Respon kosong');
+      return JSON.parse(text);
+    }
+
+    async function handleGenerateCase() {
+      const btn = document.getElementById('btn-generate-case');
+      btn.disabled = true;
+      btn.textContent = 'Menyusun Kasus Baru...';
+
+      try {
+        const schema = {
+          type: 'OBJECT',
+          properties: {
+            title: { type: 'STRING' },
+            industry: { type: 'STRING' },
+            budgetLimit: { type: 'NUMBER' },
+            wacc: { type: 'NUMBER' },
+            description: { type: 'STRING' },
+            trap: { type: 'STRING' },
+            projects: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  code: { type: 'STRING' },
+                  name: { type: 'STRING' },
+                  i0: { type: 'NUMBER' },
+                  cfs: { type: 'ARRAY', items: { type: 'NUMBER' } }
+                }
+              }
+            }
+          }
+        };
+        const prompt = 'Buatkan 1 kasus bisnis Indonesia baru untuk praktikum S1 Manajemen Keuangan (Penganggaran Modal). Berikan tepat 3 proyek (A, B, C) dengan 5 arus kas tahunan (CF1-CF5) dalam juta Rupiah. Pastikan Proyek A bermodal kecil & IRR tinggi, Proyek B bermodal besar & NPV tertinggi, dan Proyek C rentan NPV negatif saat WACC naik.';
+        const generated = await callGeminiJSON(prompt, schema);
+        if (generated && generated.projects?.length === 3) {
+          state.currentCase = generated;
+          state.wacc = generated.wacc || 12;
+          state.activeProjIdx = 0;
+          state.genAiLive = true;
+          updateGenAIBadge();
+          showToast('Kasus baru berhasil dihasilkan oleh Gemini AI!', 'success');
+        } else {
+          throw new Error('Format tidak sesuai');
+        }
+      } catch (e) {
+        // Fallback Local Deterministic Generator
+        state.caseIndex = (state.caseIndex + 1) % LOCAL_CASES.length;
+        state.currentCase = JSON.parse(JSON.stringify(LOCAL_CASES[state.caseIndex]));
+        state.wacc = state.currentCase.wacc;
+        state.activeProjIdx = 0;
+        state.genAiLive = false;
+        updateGenAIBadge();
+        showToast('Kasus baru dimuat (Mode GenAI Simulasi Lokal).', 'warn');
+      } finally {
+        state.shockPct = 0;
+        state.waccBump = 0;
+        state.delayed = false;
+        document.getElementById('slider-shock').value = 0;
+        document.getElementById('slider-wacc-bump').value = 0;
+        document.getElementById('toggle-delay').checked = false;
+        renderCFSliders();
+        updateAllUI();
+        btn.disabled = false;
+        btn.innerHTML = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg><span>Generate Kasus Bisnis Baru (GenAI)</span>`;
+      }
+    }
+
+    async function handleEvaluateDecision() {
+      const rationale = document.getElementById('input-rationale').value.trim();
+      if (rationale.length < 15) {
+        showToast('Mohon tuliskan justifikasi minimal 15 karakter.', 'warn');
+        return;
+      }
+
+      const btn = document.getElementById('btn-evaluate');
+      btn.disabled = true;
+      btn.textContent = 'Mengevaluasi Keputusan...';
+
+      const metricsAll = state.currentCase.projects.map(p => ({ name: p.name, ...calculateMetrics(p) }));
+      const bestNpvIdx = metricsAll.reduce((best, cur, i, arr) => cur.npv > arr[best].npv ? i : best, 0);
+      const alloc = {
+        a: Number(document.getElementById('alloc-a').value),
+        b: Number(document.getElementById('alloc-b').value),
+        c: Number(document.getElementById('alloc-c').value)
+      };
+      const decision = document.getElementById('select-decision').value;
+
+      let result;
+      try {
+        const schema = {
+          type: 'OBJECT',
+          properties: {
+            score: { type: 'NUMBER' },
+            rubric: {
+              type: 'OBJECT',
+              properties: {
+                npvIrr: { type: 'NUMBER' },
+                riskWacc: { type: 'NUMBER' },
+                budgetEff: { type: 'NUMBER' },
+                rationale: { type: 'NUMBER' }
+              }
+            },
+            feedback: { type: 'STRING' },
+            remedial: { type: 'STRING' },
+            highlightTarget: { type: 'STRING' }
+          }
+        };
+        const prompt = `Anda dosen Manajemen Keuangan STIMI-YAPMI Makassar. Evaluasi keputusan mahasiswa berikut dalam Bahasa Indonesia:
+Kasus: ${state.currentCase.title}
+WACC Efektif: ${fmtPct(getEffectiveWACC() * 100)}, Shock CF: ${state.shockPct}%, Delay +1 thn: ${state.delayed}
+Metrik Proyek: ${JSON.stringify(metricsAll.map(m => ({ name: m.name, npv: Math.round(m.npv), irr: m.irr ? m.irr.toFixed(2) : 'N/A', pi: m.pi.toFixed(2) })))}
+Alokasi: A=${alloc.a}%, B=${alloc.b}%, C=${alloc.c}%
+Keputusan: ${decision}
+Justifikasi Mahasiswa: "${rationale}"
+Berikan highlightTarget salah satu dari: "npv_surface" | "year_bar_4" | "year_bar_5" | "podium_a" | "podium_b" | "podium_c".`;
+        result = await callGeminiJSON(prompt, schema);
+        state.genAiLive = true;
+        updateGenAIBadge();
+      } catch (e) {
+        // Local Deterministic Diagnostic Evaluator
+        const totalAlloc = alloc.a + alloc.b + alloc.c;
+        const npvScore = (bestNpvIdx === 1 && alloc.b >= 60) || (bestNpvIdx === 0 && alloc.a >= 60) ? 24 : 17;
+        const riskScore = state.checklist.stress ? 24 : 16;
+        const budgetScore = totalAlloc === 100 ? 23 : 14;
+        const rationaleScore = rationale.length >= 45 ? 23 : 18;
+        const totalScore = npvScore + riskScore + budgetScore + rationaleScore;
+
+        const targetMap = ['podium_a', 'podium_b', 'podium_c'];
+        const highlight = !state.checklist.stress ? 'npv_surface' : targetMap[bestNpvIdx];
+
+        result = {
+          score: totalScore,
+          rubric: { npvIrr: npvScore, riskWacc: riskScore, budgetEff: budgetScore, rationale: rationaleScore },
+          feedback: totalAlloc !== 100
+            ? `Total alokasi Anda saat ini ${totalAlloc}% (belum tepat 100%). Pada kondisi WACC efektif ${fmtPct(getEffectiveWACC() * 100)}, proyek dengan penciptaan nilai terbesar adalah ${metricsAll[bestNpvIdx].name} (NPV ${fmtRp(metricsAll[bestNpvIdx].npv)}).`
+            : `Analisis cukup baik! Dengan WACC efektif ${fmtPct(getEffectiveWACC() * 100)}, ${metricsAll[bestNpvIdx].name} memberikan NPV tertinggi (${fmtRp(metricsAll[bestNpvIdx].npv)}). Perhatikan ketahanan NPV terhadap kenaikan suku bunga pada lanskap 3D.`,
+          remedial: !state.checklist.stress
+            ? 'Coba geser Guncangan Arus Kas ke -25% di tab Uji Risiko untuk melihat pergerakan bola penanda di Zona B.'
+            : 'Bandingkan sensitivitas tahun ke-4 dan ke-5 pada Proyek C untuk memahami dampak pemajemukan jangka panjang.',
+          highlightTarget: highlight
+        };
+        state.genAiLive = false;
+        updateGenAIBadge();
+      }
+
+      state.lastEval = result;
+      markChecklist('eval');
+      document.getElementById('eval-score').textContent = `${result.score}/100`;
+      document.getElementById('eval-rubric').innerHTML = `
+        <div class="p-1.5 rounded bg-white border border-line flex justify-between"><span>Akurasi NPV/IRR</span><strong class="font-mono">${result.rubric.npvIrr}/25</strong></div>
+        <div class="p-1.5 rounded bg-white border border-line flex justify-between"><span>Risiko &amp; WACC</span><strong class="font-mono">${result.rubric.riskWacc}/25</strong></div>
+        <div class="p-1.5 rounded bg-white border border-line flex justify-between"><span>Efisiensi Pagu</span><strong class="font-mono">${result.rubric.budgetEff}/25</strong></div>
+        <div class="p-1.5 rounded bg-white border border-line flex justify-between"><span>Justifikasi</span><strong class="font-mono">${result.rubric.rationale}/25</strong></div>
+      `;
+      document.getElementById('eval-feedback').textContent = result.feedback;
+      document.getElementById('eval-remedial').textContent = result.remedial;
+      document.getElementById('genai-result-card').classList.remove('hidden');
+
+      applyHighlightBeacon(result.highlightTarget);
+      showToast('Evaluasi selesai! Perhatikan sorotan cincin amber pada ruang 3D.', 'success');
+
+      btn.disabled = false;
+      btn.textContent = 'Evaluasi Keputusan & Alokasi (GenAI)';
+    }
+
+    function updateGenAIBadge() {
+      const dot = document.getElementById('genai-dot');
+      const txt = document.getElementById('genai-badge-text');
+      if (state.genAiLive) {
+        dot.className = 'w-2 h-2 rounded-full bg-tealbrand';
+        txt.textContent = 'GenAI Live';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amberbrand';
+        txt.textContent = 'Simulasi Lokal';
+      }
+    }
+
+    function downloadReport() {
+      const durMin = Math.floor(state.elapsedSeconds / 60);
+      const durSec = state.elapsedSeconds % 60;
+      const lines = [
+        'LAPORAN SESI CAPBUD VR — MANAJEMEN KEUANGAN',
+        'STIMI-YAPMI Makassar',
+        '============================================',
+        `Tanggal Sesi  : ${new Date().toLocaleString('id-ID')}`,
+        `Durasi Belajar: ${durMin} menit ${durSec} detik`,
+        `Kasus Aktif   : ${state.currentCase.title}`,
+        `WACC Efektif  : ${fmtPct(getEffectiveWACC() * 100)} (Dasar ${state.wacc}% + Premium ${state.waccBump}%)`,
+        `Uji Stres     : Shock CF ${state.shockPct}%, Delay +1 Thn: ${state.delayed ? 'Ya' : 'Tidak'}`,
+        '',
+        'HASIL PERHITUNGAN PROYEK:',
+        ...state.currentCase.projects.map(p => {
+          const m = calculateMetrics(p);
+          return `- ${p.name} | I0=${fmtRp(p.i0)} | NPV=${fmtRp(m.npv)} | IRR=${fmtPct(m.irr)} | PI=${m.pi.toFixed(2)}x | PP=${m.pp} | DPP=${m.dpp}`;
+        }),
+        '',
+        `KEPUTUSAN MAHASISWA: ${document.getElementById('select-decision').value}`,
+        `Justifikasi: ${document.getElementById('input-rationale').value || '-'}`,
+        `Refleksi   : ${document.getElementById('input-reflection').value || '-'}`,
+        '',
+        `HASIL DIAGNOSTIK GENAI: ${state.lastEval ? state.lastEval.score + '/100' : 'Belum dievaluasi'}`,
+        state.lastEval ? `Umpan Balik: ${state.lastEval.feedback}` : ''
+      ];
+      const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Laporan-CapBudVR-${Date.now()}.txt`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Laporan hasil (.txt) berhasil diunduh.', 'success');
+    }
+
+    /*************************************************************************
+     * 7. EVENT LISTENERS & WINDOW ONLOAD
+     *************************************************************************/
+    function bindUIEvents() {
+      // Drawer toggle
+      const drawer = document.getElementById('left-drawer');
+      const kpiRibbon = document.getElementById('kpi-ribbon');
+      document.getElementById('btn-toggle-drawer').addEventListener('click', () => {
+        state.drawerOpen = !state.drawerOpen;
+        drawer.style.transform = state.drawerOpen ? 'translateX(0)' : 'translateX(-100%)';
+        kpiRibbon.style.left = state.drawerOpen && window.innerWidth >= 768 ? '342px' : '12px';
+      });
+
+      // Phase stepper
+      document.querySelectorAll('.phase-btn').forEach(btn => {
+        btn.addEventListener('click', () => setPhase(Number(btn.dataset.phase)));
+      });
+
+      // Drawer tabs
+      document.querySelectorAll('.drawer-tab').forEach(btn => {
+        btn.addEventListener('click', () => switchDrawerTab(btn.dataset.tab));
+      });
+
+      // Project tabs
+      document.querySelectorAll('.proj-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectProject(Number(btn.dataset.proj));
+          markChecklist('podium');
+        });
+      });
+
+      // Camera presets
+      document.querySelectorAll('.cam-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.cam-btn').forEach(b => b.className = 'cam-btn px-2 py-1 text-slate-700 hover:bg-slate-100 border-l border-line transition');
+          btn.className = 'cam-btn px-2 py-1 bg-slate-900 text-white transition';
+          setCameraPreset(btn.dataset.cam);
+        });
+      });
+
+      // VR Mode toggle
+      const toggleVR = (enable) => {
+        state.vrMode = enable;
+        document.getElementById('vr-divider').classList.toggle('hidden', !enable);
+        document.getElementById('vr-banner').classList.toggle('hidden', !enable);
+        if (enable) {
+          drawer.style.transform = 'translateX(-100%)';
+          showToast('Mode VR Stereo aktif. Klik "Kembali ke 3D Normal" untuk keluar.', 'info');
+        } else if (state.drawerOpen) {
+          drawer.style.transform = 'translateX(0)';
+        }
+      };
+      document.getElementById('btn-vr-toggle').addEventListener('click', () => toggleVR(!state.vrMode));
+      document.getElementById('btn-exit-vr').addEventListener('click', () => toggleVR(false));
+
+      // WACC & I0 sliders
+      document.getElementById('slider-wacc').addEventListener('input', (e) => {
+        state.wacc = Number(e.target.value);
+        markChecklist('wacc');
+        updateSelectedYearInfo();
+        updateAllUI();
+      });
+      document.getElementById('slider-i0').addEventListener('input', (e) => {
+        state.currentCase.projects[state.activeProjIdx].i0 = Number(e.target.value);
+        updateAllUI();
+      });
+
+      // Risk Stress Controls
+      document.querySelectorAll('.scenario-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const s = btn.dataset.scenario;
+          state.shockPct = s === 'pesimis' ? -25 : (s === 'optimis' ? 20 : 0);
+          document.getElementById('slider-shock').value = state.shockPct;
+          if (state.shockPct < 0) markChecklist('stress');
+          document.querySelectorAll('.scenario-btn').forEach(b => b.classList.remove('bg-ink', 'text-white', 'border-ink'));
+          btn.classList.add('bg-ink', 'text-white', 'border-ink');
+          updateAllUI();
+        });
+      });
+
+      document.getElementById('slider-shock').addEventListener('input', (e) => {
+        state.shockPct = Number(e.target.value);
+        if (state.shockPct < 0) markChecklist('stress');
+        updateAllUI();
+      });
+      document.getElementById('slider-wacc-bump').addEventListener('input', (e) => {
+        state.waccBump = Number(e.target.value);
+        if (state.waccBump > 0) markChecklist('stress');
+        updateAllUI();
+      });
+      document.getElementById('toggle-delay').addEventListener('change', (e) => {
+        state.delayed = e.target.checked;
+        if (state.delayed) markChecklist('stress');
+        renderCFSliders();
+        updateSelectedYearInfo();
+        updateAllUI();
+      });
+
+      // Allocation sliders
+      ['alloc-a', 'alloc-b', 'alloc-c'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updateAllocationUI);
+      });
+
+      // GenAI & Report actions
+      document.getElementById('btn-generate-case').addEventListener('click', handleGenerateCase);
+      document.getElementById('btn-evaluate').addEventListener('click', handleEvaluateDecision);
+      document.getElementById('btn-download-report').addEventListener('click', downloadReport);
+
+      // Compare modal
+      document.getElementById('btn-open-compare').addEventListener('click', () => {
+        populateCompareModal();
+        document.getElementById('modal-compare').classList.remove('hidden');
+      });
+      document.getElementById('btn-close-compare').addEventListener('click', () => {
+        document.getElementById('modal-compare').classList.add('hidden');
+      });
+
+      // Settings modal
+      document.getElementById('btn-open-settings').addEventListener('click', () => {
+        document.getElementById('input-api-key').value = state.apiKey;
+        document.getElementById('modal-settings').classList.remove('hidden');
+      });
+      document.getElementById('btn-close-settings').addEventListener('click', () => {
+        document.getElementById('modal-settings').classList.add('hidden');
+      });
+      document.getElementById('btn-save-key').addEventListener('click', () => {
+        state.apiKey = document.getElementById('input-api-key').value.trim();
+        state.genAiLive = Boolean(state.apiKey);
+        updateGenAIBadge();
+        document.getElementById('modal-settings').classList.add('hidden');
+        showToast(state.apiKey ? 'API Key Gemini disimpan.' : 'Beralih ke Simulasi Lokal.', 'success');
+      });
+      document.getElementById('btn-clear-key').addEventListener('click', () => {
+        state.apiKey = '';
+        state.genAiLive = false;
+        document.getElementById('input-api-key').value = '';
+        updateGenAIBadge();
+        document.getElementById('modal-settings').classList.add('hidden');
+        showToast('Menggunakan Mesin GenAI Simulasi Lokal.', 'info');
+      });
+
+      // Live session timer
+      setInterval(() => {
+        state.elapsedSeconds += 1;
+        const mm = String(Math.floor(state.elapsedSeconds / 60)).padStart(2, '0');
+        const ss = String(state.elapsedSeconds % 60).padStart(2, '0');
+        document.getElementById('session-timer').textContent = `${mm}:${ss}`;
+      }, 1000);
+    }
+
+    window.onload = function () {
+      try {
+        initScene();
+        bindUIEvents();
+        renderCFSliders();
+        updateAllUI();
+        animate(performance.now());
+      } catch (err) {
+        console.error(err);
+        showToast('Terjadi kendala memuat WebGL 3D. Pastikan browser mendukung WebGL.', 'error');
+      }
+    };
+  </script>
+</body>
+</html>
